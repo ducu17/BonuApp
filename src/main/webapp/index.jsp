@@ -1,6 +1,5 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <!doctype html>
-<html lang="es">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1.0" />
@@ -46,6 +45,9 @@
 
       <div id="msg" class="msg" aria-live="polite"></div>
     </form>
+    <div id="msg" class="msg" aria-live="polite"></div>
+    </form>
+
   </section>
 </main>
 

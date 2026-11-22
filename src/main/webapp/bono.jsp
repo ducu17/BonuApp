@@ -14,6 +14,25 @@
 
     <h2>Generar Bono</h2>
 
+        <form action="BusquedaServlet" method="post" class="busqueda-form">
+            <input
+                    type="text"
+                    name="termino"
+                    placeholder="Buscar producto o comercio (ej. Supermercados Éxito)"
+                    required
+            />
+            <button type="submit" class="btn">Buscar</button>
+        </form>
+
+        <% if ("ok".equals(request.getParameter("busqueda"))) { %>
+        <p style="color: green; font-weight: bold;">
+            ¡Búsqueda guardada! Ganaste <%= request.getParameter("puntos") != null ? request.getParameter("puntos") : "10" %> puntos.
+        </p>
+        <% } %>
+
+        <!-- Formulario con ID para el script -->
+        <form id="formBono" action="BonoServlet" method="POST">
+
     <!-- Formulario con ID para el script -->
     <form id="formBono" action="BonoServlet" method="POST">
         <div class="campo" style="text-align: left; margin-bottom: 15px;">
