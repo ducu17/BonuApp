@@ -2,11 +2,18 @@ package com.bonuapp.controller;
 
 import com.bonuapp.dao.PremioDAO;
 import com.bonuapp.model.Premio;
+import com.bonuapp.util.DatabaseConnection;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.util.List;
 
 @WebServlet("/api/premios/*")
@@ -25,9 +32,9 @@ public class PremioRestController extends HttpServlet {
             for (int i = 0; i < lista.size(); i++) {
                 Premio p = lista.get(i);
                 json.append("{");
-                json.append("\"id\":").append(p.getIdPremio()).append(","); // <--- Actualizado
-                json.append("\"nombre\":\"").append(p.getNombre()).append("\",");
-                json.append("\"puntos\":").append(p.getPuntosRequeridos()); // <--- Actualizado
+                json.append("\"id\":").append(p.getIdPremio()).append(",");
+                json.append("\"nombre\":\"").append(escaparJson(p.getNombre())).append("\",");
+                json.append("\"puntos\":").append(p.getPuntosRequeridos());
                 json.append("}");
                 if (i < lista.size() - 1) {
                     json.append(",");
@@ -37,5 +44,174 @@ public class PremioRestController extends HttpServlet {
         json.append("]");
 
         resp.getWriter().write(json.toString());
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        req.setCharacterEncoding("UTF-8");
+        resp.setContentType("application/json; charset=UTF-8");
+
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader reader = req.getReader()) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line);
+            }
+        }
+        String body = sb.toString().trim();
+
+        String accion = extraerValor(body, req, "accion");
+        if (accion == null || accion.isBlank()) {
+            String usuarioIdStr = extraerValor(body, req, "usuario_id");
+            String premioIdStr = extraerValor(body, req, "premio_id");
+            accion = (usuarioIdStr != null && premioIdStr != null) ? "canjear" : "registrar";
+        }
+
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            if ("canjear".equalsIgnoreCase(accion)) {
+                int usuarioId = Integer.parseInt(extraerValorObligatorio(body, req, "usuario_id"));
+                int premioId = Integer.parseInt(extraerValorObligatorio(body, req, "premio_id"));
+                String comercio = extraerValor(body, req, "comercio");
+                if (comercio == null || comercio.isBlank()) {
+                    comercio = "BonuApp Aliados";
+                }
+
+                String montoStr = extraerValor(body, req, "monto");
+                BigDecimal monto = (montoStr != null && !montoStr.isBlank())
+                        ? new BigDecimal(montoStr)
+                        : BigDecimal.ZERO;
+
+                String codigoBono = extraerValor(body, req, "codigo_bono");
+                if (codigoBono == null || codigoBono.isBlank()) {
+                    codigoBono = "BONO-" + usuarioId + "-" + premioId + "-" + System.currentTimeMillis();
+                }
+
+                String sql = "INSERT INTO historial_bonos "
+                        + "(usuario_id, premio_id, codigo_bono, comercio, monto, estado) "
+                        + "VALUES (?, ?, ?, ?, ?, ?)";
+
+                int bonoIdGenerado = -1;
+                try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                    ps.setInt(1, usuarioId);
+                    ps.setInt(2, premioId);
+                    ps.setString(3, codigoBono);
+                    ps.setString(4, comercio);
+                    ps.setBigDecimal(5, monto);
+                    ps.setString(6, "Disponible para canje");
+                    ps.executeUpdate();
+
+                    try (ResultSet rs = ps.getGeneratedKeys()) {
+                        if (rs.next()) {
+                            bonoIdGenerado = rs.getInt(1);
+                        }
+                    }
+                }
+
+                resp.setStatus(HttpServletResponse.SC_CREATED);
+                resp.getWriter().write("{"
+                        + "\"ok\":true,"
+                        + "\"accion\":\"canjear\","
+                        + "\"historial_bono_id\":" + bonoIdGenerado + ","
+                        + "\"codigo_bono\":\"" + escaparJson(codigoBono) + "\","
+                        + "\"estado\":\"Disponible para canje\""
+                        + "}");
+
+            } else if ("registrar".equalsIgnoreCase(accion)) {
+                String nombrePremio = extraerValorObligatorio(body, req, "nombre_premio");
+                int puntosRequeridos = Integer.parseInt(extraerValorObligatorio(body, req, "puntos_requeridos"));
+                String descripcion = extraerValor(body, req, "descripcion");
+                if (descripcion == null) {
+                    descripcion = "";
+                }
+
+                String sql = "INSERT INTO premios (nombre_premio, puntos_requeridos, descripcion) VALUES (?, ?, ?)";
+                int premioIdGenerado = -1;
+
+                try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                    ps.setString(1, nombrePremio);
+                    ps.setInt(2, puntosRequeridos);
+                    ps.setString(3, descripcion);
+                    ps.executeUpdate();
+
+                    try (ResultSet rs = ps.getGeneratedKeys()) {
+                        if (rs.next()) {
+                            premioIdGenerado = rs.getInt(1);
+                        }
+                    }
+                }
+
+                resp.setStatus(HttpServletResponse.SC_CREATED);
+                resp.getWriter().write("{"
+                        + "\"ok\":true,"
+                        + "\"accion\":\"registrar\","
+                        + "\"id\":" + premioIdGenerado + ","
+                        + "\"nombre_premio\":\"" + escaparJson(nombrePremio) + "\","
+                        + "\"puntos_requeridos\":" + puntosRequeridos
+                        + "}");
+
+            } else {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"ok\":false,\"error\":\"Acción no válida. Use 'registrar' o 'canjear'.\"}");
+            }
+        } catch (NumberFormatException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"ok\":false,\"error\":\"Parámetro numérico inválido: " + escaparJson(e.getMessage()) + "\"}");
+        } catch (IllegalArgumentException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"ok\":false,\"error\":\"" + escaparJson(e.getMessage()) + "\"}");
+        } catch (Exception e) {
+            resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            resp.getWriter().write("{\"ok\":false,\"error\":\"Error en servidor/BD: " + escaparJson(e.getMessage()) + "\"}");
+        }
+    }
+
+    private String extraerValorObligatorio(String body, HttpServletRequest req, String clave) {
+        String valor = extraerValor(body, req, clave);
+        if (valor == null || valor.isBlank()) {
+            throw new IllegalArgumentException("Falta el campo obligatorio: " + clave);
+        }
+        return valor.trim();
+    }
+
+    private String extraerValor(String body, HttpServletRequest req, String clave) {
+        String param = req.getParameter(clave);
+        if (param != null) {
+            return param;
+        }
+        if (body == null || body.isEmpty()) {
+            return null;
+        }
+        String patron = "\"" + clave + "\"";
+        int idx = body.indexOf(patron);
+        if (idx == -1) {
+            return null;
+        }
+        int dosPuntos = body.indexOf(":", idx + patron.length());
+        if (dosPuntos == -1) {
+            return null;
+        }
+        int inicio = dosPuntos + 1;
+        while (inicio < body.length() && Character.isWhitespace(body.charAt(inicio))) {
+            inicio++;
+        }
+        if (inicio >= body.length()) {
+            return null;
+        }
+        if (body.charAt(inicio) == '"') {
+            int fin = body.indexOf('"', inicio + 1);
+            return (fin != -1) ? body.substring(inicio + 1, fin) : null;
+        } else {
+            int fin = inicio;
+            while (fin < body.length() && body.charAt(fin) != ',' && body.charAt(fin) != '}') {
+                fin++;
+            }
+            String raw = body.substring(inicio, fin).trim();
+            return "null".equalsIgnoreCase(raw) ? null : raw;
+        }
+    }
+
+    private String escaparJson(String texto) {
+        if (texto == null) return "";
+        return texto.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 }
