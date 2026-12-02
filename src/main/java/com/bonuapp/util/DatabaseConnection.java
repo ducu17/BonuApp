@@ -6,9 +6,9 @@ import java.sql.SQLException;
 
 public class DatabaseConnection {
     // Variables en camelCase y constantes en MAYÚSCULAS
-    private static final String URL = "jdbc:mysql://localhost:3306/bonuapp";
+    private static final String URL = "jdbc:mysql://bonuapp-db:3306/bonuapp?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Bogota";
     private static final String USER = "root";
-    private static final String PASSWORD = "";
+    private static final String PASSWORD = "BonuApp2026!";
     private static Connection connection = null;
 
     public static Connection getConnection() throws SQLException {
