@@ -14,24 +14,21 @@
 
     <h2>Generar Bono</h2>
 
-        <form action="BusquedaServlet" method="post" class="busqueda-form">
-            <input
-                    type="text"
-                    name="termino"
-                    placeholder="Buscar producto o comercio (ej. Supermercados Éxito)"
-                    required
-            />
-            <button type="submit" class="btn">Buscar</button>
-        </form>
+    <form action="BusquedaServlet" method="post" class="busqueda-form">
+        <input
+                type="text"
+                name="termino"
+                placeholder="Buscar producto o comercio (ej. Supermercados Éxito)"
+                required
+        />
+        <button type="submit" class="btn">Buscar</button>
+    </form>
 
-        <% if ("ok".equals(request.getParameter("busqueda"))) { %>
-        <p style="color: green; font-weight: bold;">
-            ¡Búsqueda guardada! Ganaste <%= request.getParameter("puntos") != null ? request.getParameter("puntos") : "10" %> puntos.
-        </p>
-        <% } %>
-
-        <!-- Formulario con ID para el script -->
-        <form id="formBono" action="BonoServlet" method="POST">
+    <% if ("ok".equals(request.getParameter("busqueda"))) { %>
+    <p style="color: green; font-weight: bold;">
+        ¡Búsqueda guardada! Ganaste <%= request.getParameter("puntos") != null ? request.getParameter("puntos") : "10" %> puntos.
+    </p>
+    <% } %>
 
     <!-- Formulario con ID para el script -->
     <form id="formBono" action="BonoServlet" method="POST">
@@ -85,11 +82,23 @@
         <p id="modalBonoVigencia"></p>
         <p id="modalBonoCondiciones"></p>
         <p id="modalEstadoCanje"></p>
-        <button type="button" class="btn-primary" onclick="cerrarModalBono()">Cerrar</button>
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:12px;">
+            <button type="button" id="btnCanjearBono" onclick="canjearBonoDesdeModal()" style="background-color:#16a34a; color:#ffffff; padding:10px 18px; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">
+                Canjear Bono
+            </button>
+            <button type="button" class="btn-primary" onclick="cerrarModalBono()">Cerrar</button>
+        </div>
     </div>
 </div>
+
 <!-- Script de comunicación asíncrona con el Servlet -->
 <script>
+    let ultimoBonoGenerado = {
+        codigo: "BN-01",
+        tienda: "D1",
+        valorTexto: "$20.000"
+    };
+
     document.getElementById('formBono').addEventListener('submit', async function(e) {
         e.preventDefault();
 
@@ -127,11 +136,6 @@
             alert('No se pudo conectar con el servidor.');
         }
     });
-    let ultimoBonoGenerado = {
-        codigo: "BN-01",
-        tienda: "D1",
-        valorTexto: "$20.000"
-    };
 
     function obtenerLogoTienda(nombreTienda) {
         const limpio = (nombreTienda || "").toLowerCase().trim();
@@ -160,7 +164,6 @@
         const codigoFinal = codigoOpcional || ultimoBonoGenerado.codigo || "BN-01";
         const rutaLogo = obtenerLogoTienda(tiendaActual);
 
-        // Centrar y estilizar el modal y su tarjeta interna
         modal.style.cssText = [
             "display:flex",
             "position:fixed",
@@ -193,6 +196,7 @@
         const vigencia = document.getElementById("modalBonoVigencia");
         const condiciones = document.getElementById("modalBonoCondiciones");
         const estado = document.getElementById("modalEstadoCanje");
+        const btnCanjear = document.getElementById("btnCanjearBono");
 
         if (titulo) {
             titulo.textContent = "Detalle de tu Bono";
@@ -227,6 +231,55 @@
         if (estado) {
             estado.textContent = "Estado: Disponible para canje";
             estado.style.cssText = "margin:8px 0 16px 0;font-size:0.9rem;font-weight:600;color:#d97706;";
+        }
+
+        if (btnCanjear) {
+            btnCanjear.disabled = false;
+            btnCanjear.style.opacity = "1";
+            btnCanjear.style.cursor = "pointer";
+        }
+    }
+
+    async function canjearBonoDesdeModal() {
+        const codigoEl = document.getElementById("modalBonoCodigo");
+        const estadoEl = document.getElementById("modalEstadoCanje");
+        const btnCanjear = document.getElementById("btnCanjearBono");
+
+        const codigoActual = codigoEl
+            ? codigoEl.textContent.replace("Código:", "").trim()
+            : ultimoBonoGenerado.codigo;
+
+        try {
+            const response = await fetch('${pageContext.request.contextPath}/BonoServlet', {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    codigo_bono: codigoActual,
+                    estado: "Canjeado"
+                })
+            });
+
+            const resultado = await response.json().catch(() => ({}));
+
+            if (response.ok && resultado.actualizado) {
+                if (estadoEl) {
+                    estadoEl.textContent = "Estado: " + (resultado.estado || "Canjeado");
+                    estadoEl.style.color = "#15803d";
+                }
+                if (btnCanjear) {
+                    btnCanjear.disabled = true;
+                    btnCanjear.style.opacity = "0.6";
+                    btnCanjear.style.cursor = "default";
+                }
+                alert('¡Bono canjeado con éxito! Código: ' + codigoActual);
+            } else {
+                alert('No se pudo actualizar el estado del bono (' + codigoActual + '). Verifica que exista en historial_bonos.');
+            }
+        } catch (error) {
+            console.error('Error al canjear bono:', error);
+            alert('No se pudo conectar con el servidor para canjear el bono.');
         }
     }
 
