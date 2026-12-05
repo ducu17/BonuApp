@@ -4,8 +4,8 @@ info:
   description: Documentación oficial de los endpoints RESTful desarrollados para BonuApp (Evidencia SENA GA7-220501096-AA5-EV03).
   version: 1.0.0
 servers:
-  - url: http://localhost:8080/BonuApp
-    description: Servidor Local de Desarrollo (Apache Tomcat 10)
+  - url: https://bonuapp.cloud
+    description: Servidor de Producción (Hostinger VPS - Docker / Apache Tomcat 10)
 
 paths:
   /api/premios:
@@ -27,7 +27,7 @@ paths:
                       type: integer
                       example: 1
                     nombre:
-                      type: nombre_premio
+                      type: string
                       example: Bono de bienvenida
                     puntos:
                       type: integer
@@ -44,6 +44,9 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+                - email
+                - password
               properties:
                 email:
                   type: string
@@ -54,5 +57,68 @@ paths:
       responses:
         '200':
           description: Inicio de sesión exitoso
+        '400':
+          description: Solicitud inválida o parámetros incompletos
         '401':
           description: Credenciales incorrectas o usuario no registrado
+
+  /BonoServlet:
+    post:
+      summary: Asignación y registro de bonos y puntos al usuario
+      tags:
+        - Bonos y Puntos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - usuarioId
+                - puntos
+              properties:
+                usuarioId:
+                  type: integer
+                  example: 1
+                codigoBono:
+                  type: string
+                  example: BONO2026
+                puntos:
+                  type: integer
+                  example: 100
+      responses:
+        '200':
+          description: Bono y puntos registrados correctamente en MySQL
+        '400':
+          description: Datos de bono inválidos o faltantes
+        '401':
+          description: Sesión no autorizada para registrar bonos
+
+  /BusquedaServlet:
+    post:
+      summary: Registro de búsqueda realizada por el usuario para acumulación de puntos
+      tags:
+        - Búsquedas
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - usuarioId
+                - termino
+              properties:
+                usuarioId:
+                  type: integer
+                  example: 1
+                termino:
+                  type: string
+                  example: calzado deportivo
+      responses:
+        '200':
+          description: Búsqueda registrada y puntos acreditados exitosamente
+        '400':
+          description: Parámetros de búsqueda vacíos o inválidos
+        '401':
+          description: Usuario no autenticado
