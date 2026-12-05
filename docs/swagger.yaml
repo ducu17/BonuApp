@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: API BonuApp - Servicios Web de Premios y Autenticación
-  description: Documentación oficial de los endpoints RESTful desarrollados para BonuApp (Evidencia SENA GA7-220501096-AA5-EV03).
+  description: Entregable · Semana 7. Documentación técnica, transferencia de conocimiento y sustentación final. BonuApp.
   version: 1.0.0
 servers:
   - url: https://bonuapp.cloud
