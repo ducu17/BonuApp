@@ -76,5 +76,12 @@
     }, 1000);
   });
 </script>
+<footer class="footer-manual">
+  <a href="${pageContext.request.contextPath}/docs/manual-usuario-bonuapp.pdf"
+     download="Manual-Usuario-BonuApp.pdf"
+     class="btn-manual-usuario">
+    Descargar Manual de Usuario (PDF)
+  </a>
+</footer>
 </body>
 </html>
