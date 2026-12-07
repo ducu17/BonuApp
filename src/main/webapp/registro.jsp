@@ -65,7 +65,7 @@
         };
 
         try {
-            const response = await fetch('${pageContext.request.contextPath}/api/registro', {
+            const response = await fetch('${pageContext.request.contextPath}/api/usuarios/registro', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'

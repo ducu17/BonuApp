@@ -45,39 +45,35 @@
     formLogin.addEventListener('submit', async function(event) {
         event.preventDefault(); // Evita la recarga de página
 
-        // Capturar datos de las cajas de texto
-        const correo = document.getElementById('correo').value;
-        const password = document.getElementById('password').value;
-
-        // Empaquetar datos para el LoginServlet
-        const datos = new URLSearchParams();
-        datos.append('email', correo);
-        datos.append('password', password);
+        // Capturar datos usando los IDs exactos de los inputs (email y password)
+        const datosLogin = {
+            email: document.getElementById('email').value,
+            password: document.getElementById('password').value
+        };
 
         try {
-            // Enviar petición POST al backend Java
-            const respuesta = await fetch('/bonuapp/api/login', {
+            // Enviar petición POST en formato JSON al endpoint unificado
+            const respuesta = await fetch('${pageContext.request.contextPath}/api/usuarios/login', {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
+                    'Content-Type': 'application/json'
                 },
-                body: datos
+                body: JSON.stringify(datosLogin)
             });
 
             const resultado = await respuesta.json();
 
-            // Evaluar respuesta del Servlet
-            if (respuesta.ok) {
+            // Evaluar respuesta del Servlet (200 OK vs 401 Unauthorized)
+            if (respuesta.ok && resultado.status === 'exito') {
                 mensajeError.style.color = "green";
                 mensajeError.textContent = "✅ " + resultado.mensaje;
 
-                // Redirigir al inicio/dashboard tras 1.5 segundos
                 setTimeout(() => {
-                    window.location.href = "bono.jsp"; // Cambia esta ruta según la vista principal de BonuApp
+                    window.location.href = "bono.jsp";
                 }, 1500);
             } else {
                 mensajeError.style.color = "red";
-                mensajeError.textContent = "❌ " + resultado.mensaje;
+                mensajeError.textContent = "❌ " + (resultado.mensaje || "Error en la autenticación");
             }
         } catch (error) {
             console.error("Error al conectar con la API:", error);

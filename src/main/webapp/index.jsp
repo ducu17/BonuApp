@@ -1,17 +1,11 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <!doctype html>
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-  <title>BonuApp - Iniciar sesión</title>
-  ...
-<!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1.0" />
   <title>BonuApp - Iniciar sesión</title>
-  <link rel="stylesheet" href="css/estilos.css">
+  <link rel="stylesheet" href="${pageContext.request.contextPath}/css/estilos.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -45,37 +39,57 @@
 
       <div id="msg" class="msg" aria-live="polite"></div>
     </form>
-    <div id="msg" class="msg" aria-live="polite"></div>
-    </form>
 
   </section>
 </main>
 
 <script>
-  // Validación simple demo
   const form = document.getElementById('loginForm');
   const msg = document.getElementById('msg');
-  form.addEventListener('submit', (e)=>{
+
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
+
     const email = form.email.value.trim();
-    const pwd = form.password.value.trim();
-    if(!email || !pwd){
+    const password = form.password.value.trim();
+
+    if (!email || !password) {
       msg.textContent = 'Por favor completa todos los campos.';
       msg.className = 'msg error';
       form.email.focus();
       return;
     }
-    // demo success
-// demo success o respuesta exitosa del servidor
-    msg.textContent = '¡Acceso correcto!';
-    msg.className = 'msg success';
 
-// Redirección automática a la pantalla de bonos de BonuApp
-    setTimeout(() => {
-      window.location.href = "bono.jsp";
-    }, 1000);
+    try {
+      const response = await fetch('${pageContext.request.contextPath}/api/usuarios/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ email, password })
+      });
+
+      const resultado = await response.json();
+
+      if (response.ok && resultado.status === 'exito') {
+        msg.textContent = resultado.mensaje || '¡Acceso correcto!';
+        msg.className = 'msg success';
+
+        setTimeout(() => {
+          window.location.href = 'bono.jsp';
+        }, 1000);
+      } else {
+        msg.textContent = resultado.mensaje || 'Error en la autenticación. Credenciales inválidas.';
+        msg.className = 'msg error';
+      }
+    } catch (error) {
+      console.error('Error de conexión:', error);
+      msg.textContent = 'No se pudo conectar con el servidor.';
+      msg.className = 'msg error';
+    }
   });
 </script>
+
 <footer class="footer-manual">
   <a href="${pageContext.request.contextPath}/docs/manual-usuario-bonuapp.pdf"
      download="Manual-Usuario-BonuApp.pdf"
