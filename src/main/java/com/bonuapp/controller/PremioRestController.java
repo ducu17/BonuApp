@@ -18,7 +18,7 @@ import java.util.List;
 
 @WebServlet("/api/premios/*")
 public class PremioRestController extends HttpServlet {
-    private PremioDAO premioDAO = new PremioDAO();
+    private final PremioDAO premioDAO = new PremioDAO();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -33,8 +33,8 @@ public class PremioRestController extends HttpServlet {
                 Premio p = lista.get(i);
                 json.append("{");
                 json.append("\"id\":").append(p.getIdPremio()).append(",");
-                json.append("\"nombre\":\"").append(escaparJson(p.getNombre())).append("\",");
-                json.append("\"puntos\":").append(p.getPuntosRequeridos());
+                json.append("\"nombre_premio\":\"").append(escaparJson(p.getNombre())).append("\",");
+                json.append("\"puntos_requeridos\":").append(p.getPuntosRequeridos());
                 json.append("}");
                 if (i < lista.size() - 1) {
                     json.append(",");
@@ -51,14 +51,7 @@ public class PremioRestController extends HttpServlet {
         req.setCharacterEncoding("UTF-8");
         resp.setContentType("application/json; charset=UTF-8");
 
-        StringBuilder sb = new StringBuilder();
-        try (BufferedReader reader = req.getReader()) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                sb.append(line);
-            }
-        }
-        String body = sb.toString().trim();
+        String body = leerCuerpo(req);
 
         String accion = extraerValor(body, req, "accion");
         if (accion == null || accion.isBlank()) {
@@ -117,7 +110,10 @@ public class PremioRestController extends HttpServlet {
                         + "}");
 
             } else if ("registrar".equalsIgnoreCase(accion)) {
-                String nombrePremio = extraerValorObligatorio(body, req, "nombre_premio");
+                String nombrePremio = extraerValor(body, req, "nombre_premio");
+                if (nombrePremio == null || nombrePremio.isBlank()) {
+                    nombrePremio = extraerValorObligatorio(body, req, "nombre");
+                }
                 int puntosRequeridos = Integer.parseInt(extraerValorObligatorio(body, req, "puntos_requeridos"));
                 String descripcion = extraerValor(body, req, "descripcion");
                 if (descripcion == null) {
@@ -163,6 +159,145 @@ public class PremioRestController extends HttpServlet {
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             resp.getWriter().write("{\"ok\":false,\"error\":\"Error en servidor/BD: " + escaparJson(e.getMessage()) + "\"}");
         }
+    }
+
+    @Override
+    protected void doPut(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        req.setCharacterEncoding("UTF-8");
+        resp.setContentType("application/json; charset=UTF-8");
+
+        String body = leerCuerpo(req);
+
+        try {
+            int id = obtenerIdPremio(req, body);
+            String nombrePremio = extraerValor(body, req, "nombre_premio");
+            if (nombrePremio == null || nombrePremio.isBlank()) {
+                nombrePremio = extraerValorObligatorio(body, req, "nombre");
+            }
+            int puntosRequeridos = Integer.parseInt(extraerValorObligatorio(body, req, "puntos_requeridos"));
+            String descripcion = extraerValor(body, req, "descripcion");
+            if (descripcion == null) {
+                descripcion = "";
+            }
+
+            Premio premio = new Premio();
+            premio.setIdPremio(id);
+            premio.setNombre(nombrePremio);
+            premio.setPuntosRequeridos(puntosRequeridos);
+            premio.setDescripcion(descripcion);
+
+            boolean actualizado = premioDAO.actualizarPremio(premio);
+
+            if (!actualizado) {
+                String sqlUpdate = "UPDATE premios SET nombre_premio = ?, puntos_requeridos = ?, descripcion = ? WHERE id = ?";
+                try (Connection conn = DatabaseConnection.getConnection();
+                     PreparedStatement ps = conn.prepareStatement(sqlUpdate)) {
+                    ps.setString(1, nombrePremio);
+                    ps.setInt(2, puntosRequeridos);
+                    ps.setString(3, descripcion);
+                    ps.setInt(4, id);
+                    actualizado = ps.executeUpdate() > 0;
+                }
+            }
+
+            if (actualizado) {
+                resp.setStatus(HttpServletResponse.SC_OK);
+                resp.getWriter().write("{"
+                        + "\"ok\":true,"
+                        + "\"accion\":\"actualizar\","
+                        + "\"id\":" + id + ","
+                        + "\"nombre_premio\":\"" + escaparJson(nombrePremio) + "\","
+                        + "\"puntos_requeridos\":" + puntosRequeridos + ","
+                        + "\"mensaje\":\"Premio actualizado correctamente\""
+                        + "}");
+            } else {
+                resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                resp.getWriter().write("{\"ok\":false,\"error\":\"No se encontró el premio con ID " + id + "\"}");
+            }
+        } catch (NumberFormatException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"ok\":false,\"error\":\"ID o parámetro numérico inválido\"}");
+        } catch (IllegalArgumentException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"ok\":false,\"error\":\"" + escaparJson(e.getMessage()) + "\"}");
+        } catch (Exception e) {
+            resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            resp.getWriter().write("{\"ok\":false,\"error\":\"Error al actualizar premio: " + escaparJson(e.getMessage()) + "\"}");
+        }
+    }
+
+    @Override
+    protected void doDelete(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        req.setCharacterEncoding("UTF-8");
+        resp.setContentType("application/json; charset=UTF-8");
+
+        String body = leerCuerpo(req);
+
+        try {
+            int id = obtenerIdPremio(req, body);
+
+            boolean eliminado = premioDAO.eliminarPremio(id);
+
+            if (!eliminado) {
+                String sqlDelete = "DELETE FROM premios WHERE id = ?";
+                try (Connection conn = DatabaseConnection.getConnection();
+                     PreparedStatement ps = conn.prepareStatement(sqlDelete)) {
+                    ps.setInt(1, id);
+                    eliminado = ps.executeUpdate() > 0;
+                }
+            }
+
+            if (eliminado) {
+                resp.setStatus(HttpServletResponse.SC_OK);
+                resp.getWriter().write("{"
+                        + "\"ok\":true,"
+                        + "\"accion\":\"eliminar\","
+                        + "\"id\":" + id + ","
+                        + "\"mensaje\":\"Premio eliminado correctamente\""
+                        + "}");
+            } else {
+                resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                resp.getWriter().write("{\"ok\":false,\"error\":\"No se encontró el premio con ID " + id + "\"}");
+            }
+        } catch (NumberFormatException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"ok\":false,\"error\":\"ID de premio inválido\"}");
+        } catch (IllegalArgumentException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"ok\":false,\"error\":\"" + escaparJson(e.getMessage()) + "\"}");
+        } catch (Exception e) {
+            resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            resp.getWriter().write("{\"ok\":false,\"error\":\"Error al eliminar premio: " + escaparJson(e.getMessage()) + "\"}");
+        }
+    }
+
+    private int obtenerIdPremio(HttpServletRequest req, String body) {
+        String pathInfo = req.getPathInfo();
+        if (pathInfo != null && pathInfo.length() > 1) {
+            String segmento = pathInfo.substring(1).split("/")[0].trim();
+            if (!segmento.isEmpty()) {
+                return Integer.parseInt(segmento);
+            }
+        }
+        String idStr = extraerValor(body, req, "id");
+        if (idStr == null || idStr.isBlank()) {
+            idStr = extraerValor(body, req, "id_premio");
+        }
+        if (idStr == null || idStr.isBlank()) {
+            throw new IllegalArgumentException("Debe indicar el id del premio en la URL (/api/premios/{id}) o en el JSON.");
+        }
+        return Integer.parseInt(idStr.trim());
+    }
+
+    private String leerCuerpo(HttpServletRequest req) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader reader = req.getReader()) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line);
+            }
+        }
+        return sb.toString().trim();
     }
 
     private String extraerValorObligatorio(String body, HttpServletRequest req, String clave) {

@@ -1,31 +1,34 @@
-### 1. Prueba de Registro de Usuario
-POST http://localhost:8080/BonuApp/api/usuarios/registro
+### 4A. CRUD Premios - Crear Premio (POST - Debe responder 201 Created)
+POST https://bonuapp.cloud/api/premios
 Content-Type: application/json
 
 {
-  "nombre": "Juan Pérez",
-  "email": "juanperez@gmail.com",
-  "password": "Password123"
+  "accion": "registrar",
+  "nombre_premio": "Bono Descuento 20% Tienda Aliada",
+  "puntos_requeridos": 150,
+  "descripcion": "Bono promocional creado desde pruebas.http"
 }
 
 ###
 
-### 2. Prueba de Inicio de Sesión Exitoso (Credenciales correctas)
-POST http://localhost:8080/BonuApp/api/usuarios/login
+### 4B. CRUD Premios - Consultar Catálogo (GET - Debe responder 200 OK)
+GET https://bonuapp.cloud/api/premios
+Accept: application/json
+
+###
+
+### 4C. CRUD Premios - Actualizar Premio (PUT - Debe responder 200 OK)
+PUT https://bonuapp.cloud/api/premios/1
 Content-Type: application/json
 
 {
-  "email": "tortoladummy@gmail.com",
-  "password": "Brayan1709"
+  "nombre_premio": "Bono Descuento 30% Actualizado",
+  "puntos_requeridos": 200,
+  "descripcion": "Premio actualizado mediante operación PUT"
 }
 
 ###
 
-### 3. Prueba de Inicio de Sesión Fallido (Credenciales incorrectas)
-POST http://localhost:8080/BonuApp/api/usuarios/login
+### 4D. CRUD Premios - Eliminar Premio (DELETE - Debe responder 200 OK)
+DELETE https://bonuapp.cloud/api/premios/1
 Content-Type: application/json
-
-{
-  "email": "tortoladummy@gmail.com",
-  "password": "clave_incorrecta"
-}
