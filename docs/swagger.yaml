@@ -1,21 +1,135 @@
 openapi: 3.0.3
 info:
-  title: API BonuApp - Servicios Web de Premios y Autenticación
-  description: Entregable · Semana 7. Documentación técnica, transferencia de conocimiento y sustentación final. BonuApp.
+  title: API BonuApp - Servicios Web de Premios, Bonos y Autenticación
+  description: Documentación técnica de servicios RESTful desarrollados en Java 17 (Jakarta Servlets, JDBC, MySQL) y desplegados en producción. Proyecto Formativo BonuApp (ADSO - SENA).
   version: 1.0.0
 servers:
   - url: https://bonuapp.cloud
-    description: Servidor de Producción (Hostinger VPS - Docker / Apache Tomcat 10)
+    description: Servidor de Producción (Hostinger VPS - Docker / Nginx / Apache Tomcat 10)
+  - url: http://localhost:8080/BonuApp
+    description: Servidor Local de Desarrollo (Apache Tomcat / Túnel SSH MySQL)
 
 paths:
+  /api/usuarios/registro:
+    post:
+      summary: Registro de un nuevo usuario en BonuApp
+      tags:
+        - Usuarios y Autenticación
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - nombre
+                - email
+                - usuario
+                - password
+              properties:
+                nombre:
+                  type: string
+                  example: Donaldo Ducuara
+                email:
+                  type: string
+                  format: email
+                  example: donaldo.sena2026@gmail.com
+                usuario:
+                  type: string
+                  example: donaldo2026
+                password:
+                  type: string
+                  example: Password123
+      responses:
+        '201':
+          description: Usuario creado exitosamente en la base de datos MySQL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: exito
+                  mensaje:
+                    type: string
+                    example: Usuario registrado correctamente
+        '400':
+          description: Datos incompletos o formato JSON inválido
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: error
+                  mensaje:
+                    type: string
+                    example: Todos los campos son obligatorios
+        '500':
+          description: Error interno o correo/usuario duplicado en MySQL
+
+  /api/usuarios/login:
+    post:
+      summary: Autenticación de usuarios en el sistema BonuApp
+      tags:
+        - Usuarios y Autenticación
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: donaldo.sena2026@gmail.com
+                password:
+                  type: string
+                  example: Password123
+      responses:
+        '200':
+          description: Autenticación satisfactoria
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: exito
+                  mensaje:
+                    type: string
+                    example: Autenticación satisfactoria
+        '400':
+          description: Solicitud inválida o parámetros incompletos
+        '401':
+          description: Error en la autenticación - Credenciales inválidas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: error
+                  mensaje:
+                    type: string
+                    example: Error en la autenticación. Credenciales inválidas
+
   /api/premios:
     get:
-      summary: Listar todos los premios y bonificaciones disponibles
+      summary: Listar todos los premios disponibles en el catálogo
       tags:
         - Premios
       responses:
         '200':
-          description: Arreglo JSON con la lista de premios obtenida exitosamente desde la base de datos MySQL
+          description: Arreglo JSON con los premios obtenidos desde MySQL
           content:
             application/json:
               schema:
@@ -29,38 +143,15 @@ paths:
                     nombre:
                       type: string
                       example: Bono de bienvenida
-                    puntos:
+                    descripcion:
+                      type: string
+                      example: Bono canjeable en comercios aliados
+                    puntos_requeridos:
                       type: integer
                       example: 500
-
-  /api/usuarios/login:
-    post:
-      summary: Autenticación de usuarios en el sistema BonuApp
-      tags:
-        - Autenticación
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - email
-                - password
-              properties:
-                email:
-                  type: string
-                  example: usuario@bonuapp.com
-                password:
-                  type: string
-                  example: 123456
-      responses:
-        '200':
-          description: Inicio de sesión exitoso
-        '400':
-          description: Solicitud inválida o parámetros incompletos
-        '401':
-          description: Credenciales incorrectas o usuario no registrado
+                    stock:
+                      type: integer
+                      example: 50
 
   /BonoServlet:
     post:
@@ -74,21 +165,30 @@ paths:
             schema:
               type: object
               required:
-                - usuarioId
-                - puntos
+                - usuario_id
+                - codigo
+                - descripcion
+                - valor_puntos
               properties:
-                usuarioId:
+                usuario_id:
                   type: integer
                   example: 1
-                codigoBono:
+                premio_id:
+                  type: integer
+                  nullable: true
+                  example: 1
+                codigo:
                   type: string
                   example: BONO2026
-                puntos:
+                descripcion:
+                  type: string
+                  example: Bono por compra en comercio aliado
+                valor_puntos:
                   type: integer
                   example: 100
       responses:
         '200':
-          description: Bono y puntos registrados correctamente en MySQL
+          description: Bono registrado correctamente en MySQL
         '400':
           description: Datos de bono inválidos o faltantes
         '401':
@@ -106,18 +206,22 @@ paths:
             schema:
               type: object
               required:
-                - usuarioId
-                - termino
+                - usuario_id
+                - termino_busqueda
+                - puntos_generados
               properties:
-                usuarioId:
+                usuario_id:
                   type: integer
                   example: 1
-                termino:
+                termino_busqueda:
                   type: string
                   example: calzado deportivo
+                puntos_generados:
+                  type: integer
+                  example: 15
       responses:
         '200':
-          description: Búsqueda registrada y puntos acreditados exitosamente
+          description: Búsqueda e historial de puntos registrados exitosamente
         '400':
           description: Parámetros de búsqueda vacíos o inválidos
         '401':
