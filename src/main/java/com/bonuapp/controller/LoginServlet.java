@@ -14,7 +14,10 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.PrintWriter;
 
-// Define la ruta URL para el servicio de inicio de sesión
+/**
+ * Servlet controlador para gestionar la autenticación (inicio de sesión) de usuarios en BonuApp.
+ * Ruta del servicio: POST /api/usuarios/login
+ */
 @WebServlet("/api/usuarios/login")
 public class LoginServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
@@ -29,44 +32,64 @@ public class LoginServlet extends HttpServlet {
     }
 
     /**
-     * Comentario: Este método maneja POST para verificar credenciales de inicio de sesión.
+     * Procesa la petición POST con credenciales JSON y responde 200 OK o 401 Unauthorized.
      */
+    @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
 
+        // Configuración del tipo de respuesta en formato JSON UTF-8
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
         PrintWriter out = response.getWriter();
 
-        // Lee las credenciales (JSON)
-        BufferedReader reader = request.getReader();
-        CredencialesLogin credenciales = gson.fromJson(reader, CredencialesLogin.class);
+        try {
+            // Lee y convierte el JSON de entrada al objeto CredencialesLogin
+            BufferedReader reader = request.getReader();
+            CredencialesLogin credenciales = gson.fromJson(reader, CredencialesLogin.class);
 
-        // Valida la autenticación usando el DAO
-        // Se asume que el DAO tiene un método para esto.
-    Usuario usuario = usuarioDAO.obtenerPorCorreoYContrasena(credenciales.getEmail(), credenciales.getPassword());
-        boolean autenticado = (usuario != null);
-        // Responde según el resultado de la validación
-        if (autenticado) {
-            response.setStatus(HttpServletResponse.SC_OK);
-            out.print("{\"mensaje\": \"Autenticacion satisfactoria\"}");
+            // Verifica que el cuerpo JSON y sus campos no vengan vacíos o nulos
+            if (credenciales == null || credenciales.getEmail() == null || credenciales.getPassword() == null ||
+                    credenciales.getEmail().trim().isEmpty() || credenciales.getPassword().trim().isEmpty()) {
+                response.setStatus(HttpServletResponse.SC_BAD_REQUEST); // 400 Bad Request
+                out.print("{\"status\": \"error\", \"mensaje\": \"Debe ingresar correo electrónico y contraseña\"}");
+                out.flush();
+                return;
+            }
+
+            // Consulta en MySQL a través del DAO si existe coincidencia de correo y contraseña
+            Usuario usuario = usuarioDAO.obtenerPorCorreoYContrasena(
+                    credenciales.getEmail().trim(),
+                    credenciales.getPassword().trim()
+            );
+
+            // Responde según el resultado de la validación
+            if (usuario != null) {
+                response.setStatus(HttpServletResponse.SC_OK); // 200 OK
+                out.print("{\"status\": \"exito\", \"mensaje\": \"Autenticación satisfactoria\", \"usuario\": \"" + usuario.getNombre() + "\"}");
+            } else {
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED); // 401 Unauthorized
+                out.print("{\"status\": \"error\", \"mensaje\": \"Error en la autenticación. Credenciales inválidas\"}");
+            }
+
+        } catch (Exception e) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST); // 400 Bad Request
+            out.print("{\"status\": \"error\", \"mensaje\": \"Error al procesar la solicitud JSON\"}");
         }
 
         out.flush();
     }
 
     /**
-     * Comentario: Clase auxiliar interna para leer el JSON de credenciales.
+     * Clase auxiliar interna para mapear el JSON recibido en la petición de login.
      */
     private static class CredencialesLogin {
         private String email;
         private String password;
 
-        // Getters
         public String getEmail() { return email; }
         public String getPassword() { return password; }
 
-        // Setters (Necesaarios para que GSON pueda mapear el JSON)
         public void setEmail(String email) { this.email = email; }
         public void setPassword(String password) { this.password = password; }
     }

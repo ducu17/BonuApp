@@ -8,7 +8,7 @@ import java.util.List;
 
 public class UsuarioDAO {
 
-    // 1. INSERTAR
+    // 1. INSERTAR NUEVO USUARIO EN LA BASE DE DATOS
     public boolean insertarUsuario(Usuario usuario) {
         String sql = "INSERT INTO usuarios (nombre, email, usuario, password) VALUES (?, ?, ?, ?)";
         try (Connection conn = DatabaseConnection.getConnection();
@@ -26,7 +26,7 @@ public class UsuarioDAO {
         }
     }
 
-    // 2. LISTAR
+    // 2. LISTAR TODOS LOS USUARIOS REGISTRADOS
     public List<Usuario> listarUsuarios() {
         List<Usuario> lista = new ArrayList<>();
         String sql = "SELECT * FROM usuarios";
@@ -39,9 +39,9 @@ public class UsuarioDAO {
                 u.setIdUsuario(rs.getInt("id"));
                 u.setNombre(rs.getString("nombre"));
                 u.setCorreo(rs.getString("email"));
-                u.setUsuario(rs.getString("usuario")); // <-- Agrega esta línea para recuperar el usuario
+                u.setUsuario(rs.getString("usuario"));
                 u.setContrasena(rs.getString("password"));
-                u.setFechaRegistro(rs.getTimestamp("fechaRegistro")); // Ajusta según el nombre exacto de la columna en tu BD
+                u.setFechaRegistro(rs.getTimestamp("fecha_registro"));
                 lista.add(u);
             }
         } catch (SQLException e) {
@@ -50,7 +50,7 @@ public class UsuarioDAO {
         return lista;
     }
 
-    // 3. OBTENER POR CORREO Y CONTRASEÑA (LOGIN)
+    // 3. OBTENER POR CORREO Y CONTRASEÑA (AUTENTICACIÓN / LOGIN)
     public Usuario obtenerPorCorreoYContrasena(String correo, String contrasena) {
         Usuario usuario = null;
         String sql = "SELECT * FROM usuarios WHERE email = ? AND password = ?";
@@ -67,6 +67,7 @@ public class UsuarioDAO {
                     usuario.setIdUsuario(rs.getInt("id"));
                     usuario.setNombre(rs.getString("nombre"));
                     usuario.setCorreo(rs.getString("email"));
+                    usuario.setUsuario(rs.getString("usuario"));
                     usuario.setContrasena(rs.getString("password"));
                     usuario.setFechaRegistro(rs.getTimestamp("fecha_registro"));
                 }
