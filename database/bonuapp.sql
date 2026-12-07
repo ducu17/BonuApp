@@ -59,3 +59,23 @@ INSERT INTO usuarios (nombre, email, usuario, password, puntos) VALUES
 INSERT INTO premios (nombre, descripcion, puntos_requeridos, stock) VALUES
                                                                         ('Bono Descuento 10%', 'Descuento aplicable en tiendas aliadas BonuApp', 100, 50),
                                                                         ('Bono Compra $20.000', 'Bono redimible por compras en comercios asociados', 200, 30);
+
+-- Tabla de búsquedas realizadas por los usuarios
+CREATE TABLE IF NOT EXISTS busquedas (
+                                         id INT AUTO_INCREMENT PRIMARY KEY,
+                                         usuario_id INT NOT NULL,
+                                         termino_busqueda VARCHAR(150) NOT NULL,
+                                         puntos_generados INT NOT NULL DEFAULT 0,
+                                         fecha_busqueda TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                                         CONSTRAINT fk_busquedas_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Tabla de historial de movimientos de puntos (búsquedas, compras, canjes)
+CREATE TABLE IF NOT EXISTS historial_puntos (
+                                                id INT AUTO_INCREMENT PRIMARY KEY,
+                                                usuario_id INT NOT NULL,
+                                                puntos INT NOT NULL,
+                                                tipo_operacion VARCHAR(50) NOT NULL,
+                                                fecha_operacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                                                CONSTRAINT fk_historial_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
